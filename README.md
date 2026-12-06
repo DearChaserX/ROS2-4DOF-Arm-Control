@@ -1,5 +1,12 @@
 # ROS 2 Jazzy 4-DOF Robotic Arm Simulation & ESP8266 Hardware Bridge
 
+## Team Members
+
+| Name | Student ID |
+| :--- | :--- |
+| Yassin Kareem | 9749 |
+| Kerollos Ashraf | 10463 |
+
 A 4-DOF articulated robotic arm built in **ROS 2 Jazzy** on **Ubuntu 24.04**, featuring URDF modeling, synchronized **Gazebo Harmonic** and **RViz2** simulation, an interactive Tkinter trajectory GUI, and a real-time **ESP8266MOD** `pyserial` bridge driving physical SG90 micro servos.
 
 ---
