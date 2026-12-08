@@ -5,85 +5,89 @@ from std_msgs.msg import Float64
 from trajectory_msgs.msg import JointTrajectory
 
 
-class TrajectoryToGazeboBridge(Node):
+class TrajectoryBridge(Node):
     def __init__(self):
-        super().__init__('trajectory_to_gazebo_bridge')
-        self.joint_names = ['joint1', 'joint2', 'joint3', 'joint4']
-        self.current_pos = {name: 0.0 for name in self.joint_names}
-        self.cmd_pubs = {
+        super().__init__('trajectory_bridge')
+        self.joint_names = [
+            'joint1',
+            'joint2',
+            'joint3',
+            'joint4',
+            'gripper_left_joint',
+            'gripper_right_joint',
+        ]
+        # Start with gripper open (0.02 m) and arm at neutral 0.0 rad
+        self.current_pos = {
+            'joint1': 0.0,
+            'joint2': 0.0,
+            'joint3': 0.0,
+            'joint4': 0.0,
+            'gripper_left_joint': 0.02,
+            'gripper_right_joint': 0.02,
+        }
+        self.start_pos = dict(self.current_pos)
+        self.target_pos = dict(self.current_pos)
+        self.elapsed = 0.0
+        self.duration = 0.0
+        self.active = False
+
+        self.pubs = {
             name: self.create_publisher(
                 Float64, f'/model/robotic_arm/joint/{name}/cmd_pos', 10
             )
             for name in self.joint_names
         }
 
-        self.active_traj = None
-        self.traj_start_time = None
-
-        self.create_subscription(
+        self.sub = self.create_subscription(
             JointTrajectory,
             '/arm_controller/joint_trajectory',
             self.trajectory_callback,
             10,
         )
-        self.create_timer(0.02, self.control_loop)  # 50 Hz interpolation
-        self.get_logger().info(
-            'Listening on /arm_controller/joint_trajectory -> Gazebo joints'
-        )
+
+        self.dt = 0.02  # 50 Hz
+        self.timer = self.create_timer(self.dt, self.timer_callback)
+        self.get_logger().info('TrajectoryBridge (4-DOF + Gripper @ 50 Hz) ready.')
 
     def trajectory_callback(self, msg: JointTrajectory):
         if not msg.points:
             return
-        self.active_traj = msg
-        self.traj_start_time = self.get_clock().now()
+        pt = msg.points[-1]
+        self.start_pos = dict(self.current_pos)
+        self.target_pos = dict(self.current_pos)
 
-    def publish_positions(self, targets: dict):
-        for name, val in targets.items():
-            if name in self.cmd_pubs:
-                self.current_pos[name] = float(val)
-                out = Float64()
-                out.data = float(val)
-                self.cmd_pubs[name].publish(out)
+        for name, pos in zip(msg.joint_names, pt.positions):
+            if name == 'gripper_joint':
+                self.target_pos['gripper_left_joint'] = float(pos)
+                self.target_pos['gripper_right_joint'] = float(pos)
+            elif name in self.target_pos:
+                self.target_pos[name] = float(pos)
 
-    def control_loop(self):
-        if self.active_traj is None or self.traj_start_time is None:
-            return
+        dur = pt.time_from_start.sec + pt.time_from_start.nanosec * 1e-9
+        self.duration = max(dur, self.dt)
+        self.elapsed = 0.0
+        self.active = True
 
-        elapsed = (self.get_clock().now() - self.traj_start_time).nanoseconds * 1e-9
-        points = self.active_traj.points
-        names = self.active_traj.joint_names
+    def timer_callback(self):
+        if self.active:
+            self.elapsed += self.dt
+            alpha = min(self.elapsed / self.duration, 1.0)
+            for name in self.joint_names:
+                s = self.start_pos[name]
+                t = self.target_pos[name]
+                self.current_pos[name] = s + alpha * (t - s)
+            if alpha >= 1.0:
+                self.active = False
 
-        # Find current segment based on time_from_start
-        prev_t = 0.0
-        prev_pos = dict(self.current_pos)
-
-        for pt in points:
-            pt_t = pt.time_from_start.sec + pt.time_from_start.nanosec * 1e-9
-            if elapsed <= pt_t:
-                alpha = 1.0 if pt_t <= prev_t else (elapsed - prev_t) / (pt_t - prev_t)
-                alpha = max(0.0, min(1.0, alpha))
-                interp = {}
-                for idx, name in enumerate(names):
-                    if name in prev_pos and idx < len(pt.positions):
-                        start_val = prev_pos[name]
-                        end_val = pt.positions[idx]
-                        interp[name] = start_val + alpha * (end_val - start_val)
-                self.publish_positions(interp)
-                return
-
-            prev_t = pt_t
-            for idx, name in enumerate(names):
-                if idx < len(pt.positions):
-                    prev_pos[name] = pt.positions[idx]
-
-        # Reached final waypoint
-        self.publish_positions(prev_pos)
-        self.active_traj = None
+        for name in self.joint_names:
+            msg = Float64()
+            msg.data = self.current_pos[name]
+            self.pubs[name].publish(msg)
 
 
 def main(args=None):
     rclpy.init(args=args)
-    node = TrajectoryToGazeboBridge()
+    node = TrajectoryBridge()
     try:
         rclpy.spin(node)
     except KeyboardInterrupt:

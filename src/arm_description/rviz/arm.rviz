@@ -4,6 +4,7 @@ Panels:
     Name: Displays
     Property Tree Widget:
       Expanded:
+        - /TF1
         - /TF1/Frames1
       Splitter Ratio: 0.5
     Tree Height: 451
@@ -76,6 +77,16 @@ Visualization Manager:
           Show Axes: false
           Show Trail: false
           Value: true
+        gripper_left_finger:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        gripper_right_finger:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
         world:
           Alpha: 1
           Show Axes: false
@@ -105,9 +116,13 @@ Visualization Manager:
           Value: true
         end_effector:
           Value: true
+        gripper_left_finger:
+          Value: true
+        gripper_right_finger:
+          Value: true
         world:
           Value: false
-      Marker Scale: 0.11999999731779099
+      Marker Scale: 0.10000000149011612
       Name: TF
       Show Arrows: false
       Show Axes: true
@@ -119,7 +134,10 @@ Visualization Manager:
               L2:
                 L3:
                   end_effector:
-                    {}
+                    gripper_left_finger:
+                      {}
+                    gripper_right_finger:
+                      {}
       Update Interval: 0
       Value: true
   Enabled: true
@@ -140,7 +158,7 @@ Visualization Manager:
   Views:
     Current:
       Class: rviz_default_plugins/Orbit
-      Distance: 0.4871647357940674
+      Distance: 0.5920207500457764
       Enable Stereo Rendering:
         Stereo Eye Separation: 0.05999999865889549
         Stereo Focal Distance: 1
@@ -155,10 +173,10 @@ Visualization Manager:
       Invert Z Axis: false
       Name: Current View
       Near Clip Distance: 0.009999999776482582
-      Pitch: 0.12020264565944672
+      Pitch: 0.1302022486925125
       Target Frame: <Fixed Frame>
       Value: Orbit (rviz_default_plugins)
-      Yaw: 1.78497314453125
+      Yaw: 4.858119487762451
     Saved: ~
 Window Geometry:
   Displays:
@@ -170,5 +188,5 @@ Window Geometry:
   Views:
     collapsed: false
   Width: 1217
-  X: 66
-  Y: 533
+  X: 439
+  Y: 275
